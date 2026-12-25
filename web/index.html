@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>墨語：用中文寫程式</title>
+<meta name="description" content="在瀏覽器裡試寫墨語，一個用繁體中文寫的程式語言。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23b3271e'/%3E%3Ctext x='16' y='23.5' font-size='21' text-anchor='middle' fill='white'%3E墨%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="web/main.js"></script>
+</head>
+<body>
+<header>
+  <h1>墨語</h1>
+  <label class="pick">範例
+    <select id="examples"><option value="" disabled>選一個範例</option></select>
+  </label>
+  <button id="share" type="button">複製連結</button>
+  <button id="run" type="button" aria-keyshortcuts="Meta+Enter Control+Enter">執行程式</button>
+</header>
+<main>
+  <section class="write" aria-label="程式碼">
+    <div class="editor">
+      <div id="lines" aria-hidden="true"></div>
+      <div class="sheet">
+        <div id="here" aria-hidden="true" hidden></div>
+        <pre id="paint" aria-hidden="true"></pre>
+        <textarea id="code" aria-label="墨語程式碼" aria-describedby="check" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off"></textarea>
+      </div>
+    </div>
+    <button id="check" type="button" disabled></button>
+  </section>
+  <section class="read" aria-label="結果">
+    <div class="tabs" role="tablist" aria-label="結果檢視">
+      <button role="tab" id="tab-output" aria-controls="output" aria-selected="true">輸出</button>
+      <button role="tab" id="tab-steps" aria-controls="steps" aria-selected="false" tabindex="-1">逐步</button>
+      <button role="tab" id="tab-bytecode" aria-controls="bytecode" aria-selected="false" tabindex="-1">位元碼</button>
+      <button role="tab" id="tab-guide" aria-controls="guide" aria-selected="false" tabindex="-1">語法</button>
+    </div>
+    <div id="output" role="tabpanel" aria-labelledby="tab-output" tabindex="0">
+      <pre id="text"></pre>
+      <pre id="error" hidden></pre>
+      <button id="jump" type="button" hidden>跳到出錯的地方</button>
+      <p id="status" role="status"></p>
+    </div>
+    <div id="steps" role="tabpanel" aria-labelledby="tab-steps" tabindex="0" hidden>
+      <p id="step-note" role="status">一次執行一行，看變數怎麼改變。也可以往回看。</p>
+      <button id="record" type="button">開始逐步執行</button>
+      <div id="player" hidden>
+        <div class="moves">
+          <button id="back" type="button">上一步</button>
+          <button id="forward" type="button">下一步</button>
+          <input id="seek" type="range" min="0" aria-label="執行到第幾步">
+        </div>
+        <div id="calls"></div>
+        <div id="vars"></div>
+        <h2>目前的輸出</h2>
+        <pre id="sofar"></pre>
+      </div>
+    </div>
+    <pre id="bytecode" role="tabpanel" aria-labelledby="tab-bytecode" tabindex="0" hidden></pre>
+    <div id="guide" role="tabpanel" aria-labelledby="tab-guide" tabindex="0" hidden></div>
+  </section>
+</main>
+</body>
+</html>

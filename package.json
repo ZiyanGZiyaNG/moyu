@@ -1,0 +1,25 @@
+{
+  "name": "moyu-lang",
+  "version": "0.2.0",
+  "private": true,
+  "description": "墨語：繁體中文程式語言",
+  "type": "module",
+  "bin": {
+    "moyu": "./src/cli.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "check": "tsc --noEmit",
+    "build": "node scripts/build.ts",
+    "vscode": "node scripts/build-vscode.ts --package",
+    "play": "node scripts/build.ts --serve"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "~1.100.0",
+    "typescript": "^5.9.0"
+  }
+}

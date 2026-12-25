@@ -1,0 +1,53 @@
+{
+  "name": "moyu",
+  "displayName": "墨語",
+  "description": "繁體中文程式語言「墨語」：上色、錯誤檢查、自動完成、執行與逐步除錯",
+  "version": "0.2.0",
+  "publisher": "moyu-lang",
+  "private": true,
+  "type": "module",
+  "engines": { "vscode": "^1.100.0" },
+  "categories": ["Programming Languages", "Debuggers", "Formatters"],
+  "main": "./main.cjs",
+  "activationEvents": ["onDebugResolve:moyu"],
+  "contributes": {
+    "languages": [{ "id": "moyu", "aliases": ["墨語"], "extensions": [".墨", ".moyu"], "configuration": "./language-configuration.json" }],
+    "grammars": [{ "language": "moyu", "scopeName": "source.moyu", "path": "./out/moyu.tmLanguage.json" }],
+    "snippets": [{ "language": "moyu", "path": "./snippets.json" }],
+    "breakpoints": [{ "language": "moyu" }],
+    "commands": [
+      { "command": "moyu.run", "title": "執行墨語程式", "category": "墨語", "icon": "$(play)" },
+      { "command": "moyu.debug", "title": "逐步除錯墨語程式", "category": "墨語", "icon": "$(debug-alt)" }
+    ],
+    "menus": {
+      "editor/title/run": [
+        { "command": "moyu.run", "when": "resourceLangId == moyu", "group": "1_run@1" },
+        { "command": "moyu.debug", "when": "resourceLangId == moyu", "group": "1_run@2" }
+      ],
+      "commandPalette": [
+        { "command": "moyu.run", "when": "editorLangId == moyu" },
+        { "command": "moyu.debug", "when": "editorLangId == moyu" }
+      ]
+    },
+    "debuggers": [{
+      "type": "moyu",
+      "label": "墨語",
+      "languages": ["moyu"],
+      "configurationAttributes": {
+        "launch": {
+          "required": ["program"],
+          "properties": {
+            "program": { "type": "string", "description": "要執行的墨語檔案", "default": "${file}" },
+            "stopOnEntry": { "type": "boolean", "description": "一開始就停在第一行", "default": false }
+          }
+        }
+      },
+      "initialConfigurations": [{ "type": "moyu", "request": "launch", "name": "執行目前的墨語檔案", "program": "${file}" }],
+      "configurationSnippets": [{
+        "label": "墨語：執行目前的檔案",
+        "body": { "type": "moyu", "request": "launch", "name": "執行目前的墨語檔案", "program": "^\"\\${file}\"" }
+      }]
+    }],
+    "configurationDefaults": { "[moyu]": { "editor.unicodeHighlight.ambiguousCharacters": false, "editor.wordBasedSuggestions": "off" } }
+  }
+}

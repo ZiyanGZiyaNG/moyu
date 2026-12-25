@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.taste-skill/
+.DS_Store
+editors/vscode/out/
+*.vsix

@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": false, "outDir": "editors/vscode/out", "rootDir": ".", "rewriteRelativeImportExtensions": true, "types": ["node", "vscode"] },
+  "include": ["editors/vscode/src", "src/cli.ts"]
+}
