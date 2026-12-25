@@ -1,4 +1,5 @@
-import { Class, Instance, Native, equal, show, truthy, typeName, type Dict, type Value } from "./values.ts";
+import { turtle, type Shape } from "./turtle.ts";
+import { Bound, Class, Instance, Native, equal, show, truthy, typeName, type Call, type Dict, type Value } from "./values.ts";
 
 /** 內建函式丟出的錯誤；直譯器會補上位置 */
 export class NativeError extends Error {}
@@ -8,7 +9,18 @@ export interface Host {
   input?(prompt: string): string | null;
   /** 找到並讀取模組；name 必須能唯一識別這個檔案。找不到時丟出 NativeError */
   load?(path: string, from: string): { name: string; text: string };
+  /** 「畫筆」每畫一筆就呼叫一次 */
+  draw?(shape: Shape): void;
   files?: { read(path: string): string; write(path: string, text: string): void; exists(path: string): boolean };
+}
+
+/** 不固定的來源集中在這裡，網頁版重播程式時會換成先前記錄的值 */
+export const chance = { random: () => Math.random(), now: () => Date.now() };
+
+/** 轉成要顯示的文字；物件若有「轉字串」方法就用它 */
+export function text(v: Value, call: Call): string {
+  const custom = v instanceof Instance ? v.cls.find("轉字串") : undefined;
+  return show(custom ? call(new Bound(v as Instance, custom), []) : v);
 }
 
 const bad = (message: string): never => { throw new NativeError(message); };
@@ -186,7 +198,7 @@ export const METHODS: Record<string, Record<string, Method>> = {
     洗牌: method(0, 0, ([l]) => {
       const out = [...(l as Value[])];
       for (let i = out.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(chance.random() * (i + 1));
         [out[i], out[j]] = [out[j]!, out[i]!];
       }
       return out;
@@ -216,7 +228,7 @@ export function globals(host: Host): Map<string, Value> {
     });
   const files = () => host.files ?? bad("這個環境不能讀寫檔案，請改用命令列或 VS Code 執行");
   const natives = [
-    new Native("印出", 0, Infinity, (args) => { host.print(args.map((a) => show(a)).join(" ")); return null; }),
+    new Native("印出", 0, Infinity, (args, call) => { host.print(args.map((a) => text(a, call)).join(" ")); return null; }),
     new Native("輸入", 0, 1, ([p]) => {
       if (!host.input) return bad("這個環境不支援「輸入」，請改用命令列執行");
       return host.input(p === undefined ? "" : show(p));
@@ -226,7 +238,7 @@ export function globals(host: Host): Map<string, Value> {
       return m ? m.run([v!], () => null) : bad(`${typeName(v!)}沒有長度`);
     }),
     new Native("型別", 1, 1, ([v]) => typeName(v!)),
-    new Native("字串", 1, 1, ([v]) => show(v!)),
+    new Native("字串", 1, 1, ([v], call) => text(v!, call)),
     new Native("數字", 1, 1, ([v]) => {
       if (typeof v === "number") return v;
       const text = str(v, "參數").normalize("NFKC").trim();
@@ -238,15 +250,15 @@ export function globals(host: Host): Map<string, Value> {
     math("無條件捨去", Math.floor), math("無條件進位", Math.ceil), math("四捨五入", Math.round),
     extreme("最大", 1), extreme("最小", -1),
     new Native("隨機", 0, 2, ([a, b]) => {
-      if (a === undefined) return Math.random();
+      if (a === undefined) return chance.random();
       if (b === undefined) return bad("「隨機」要不給參數，或給起點和終點兩個參數");
       const from = int(a, "起點"), to = int(b, "終點");
       if (to < from) bad("「隨機」的終點不能小於起點");
-      return from + Math.floor(Math.random() * (to - from + 1));
+      return from + Math.floor(chance.random() * (to - from + 1));
     }),
-    new Native("時間", 0, 0, () => Date.now()),
+    new Native("時間", 0, 0, () => chance.now()),
     new Native("現在", 0, 0, () => {
-      const d = new Date();
+      const d = new Date(chance.now());
       return new Map<string, Value>([
         ["年", d.getFullYear()], ["月", d.getMonth() + 1], ["日", d.getDate()], ["星期", "日一二三四五六"[d.getDay()]!],
         ["時", d.getHours()], ["分", d.getMinutes()], ["秒", d.getSeconds()],
@@ -266,9 +278,12 @@ export function globals(host: Host): Map<string, Value> {
       try { data = JSON.parse(text); } catch { return bad("這段文字不是正確的 JSON"); }
       return fromJson(data);
     }),
+    new Native("斷言", 1, 2, ([ok, message]) => (truthy(ok!) ? null : bad(message === undefined ? "斷言不成立" : show(message)))),
+    new Native("斷言相等", 2, 2, ([actual, expected]) =>
+      (equal(actual!, expected!) ? null : bad(`應該是 ${show(expected!, true)}，但得到 ${show(actual!, true)}`))),
     new Native("讀檔", 1, 1, ([p]) => files().read(str(p, "檔案路徑"))),
     new Native("寫檔", 2, 2, ([p, text]) => { files().write(str(p, "檔案路徑"), show(text!)); return null; }),
     new Native("檔案存在", 1, 1, ([p]) => files().exists(str(p, "檔案路徑"))),
   ];
-  return new Map<string, Value>([...natives.map((f) => [f.name, f] as const), ["圓周率", Math.PI]]);
+  return new Map<string, Value>([...natives.map((f) => [f.name, f] as const), ["圓周率", Math.PI], ["畫筆", turtle(host.draw, { bad, num, show, save: (p, t) => files().write(p, t) })]]);
 }

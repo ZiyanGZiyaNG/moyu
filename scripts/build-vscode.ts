@@ -1,6 +1,6 @@
 /** 建置 VS Code 外掛；加上 --package 會產生可安裝的 .vsix */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { globals } from "../src/builtins.ts";
 import { KEYWORDS } from "../src/lexer.ts";
@@ -65,6 +65,7 @@ writeFileSync(join(out, "moyu.tmLanguage.json"), JSON.stringify({
 console.log(`已建置到 ${out}`);
 
 if (process.argv.includes("--package")) {
+  cpSync(join(root, "LICENSE"), join(extension, "LICENSE"));
   const file = join(extension, "moyu.vsix");
-  execFileSync("npx", ["--yes", "@vscode/vsce@3", "package", "--no-dependencies", "--allow-missing-repository", "--skip-license", "--out", file], { cwd: extension, stdio: "inherit" });
+  execFileSync("npx", ["--yes", "@vscode/vsce@3", "package", "--no-dependencies", "--allow-missing-repository", "--out", file], { cwd: extension, stdio: "inherit" });
 }

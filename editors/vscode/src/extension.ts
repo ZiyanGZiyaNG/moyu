@@ -31,6 +31,7 @@ export function activate(context: VS.ExtensionContext, vscode: typeof VS): void 
     if (doc.languageId !== "moyu") return;
     const { analysis } = analysisOf(doc);
     const list = analysis.errors.map((e) => new vscode.Diagnostic(wordRange(doc, e.pos), e.message, vscode.DiagnosticSeverity.Error));
+    for (const p of analysis.problems) list.push(new vscode.Diagnostic(wordRange(doc, p.pos), `執行時會出錯：${p.message}`, vscode.DiagnosticSeverity.Warning));
     if (!analysis.errors.length) {
       for (const d of unused(analysis)) {
         const hint = new vscode.Diagnostic(wordRange(doc, d.pos), `「${d.name}」沒有用到`, vscode.DiagnosticSeverity.Hint);

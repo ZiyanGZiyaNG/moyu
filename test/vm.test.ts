@@ -5,13 +5,19 @@ import { disassemble } from "../src/disasm.ts";
 import { MoyuError, formatError } from "../src/errors.ts";
 import { OPS } from "../src/opcodes.ts";
 import { VM } from "../src/vm.ts";
+import { analyze } from "../src/analysis.ts";
 
 function run(src: string): string {
   const out: string[] = [];
   new VM({ print: (t) => out.push(t) }).run(src);
   return out.join("\n");
 }
-const is = (src: string, expected: string) => assert.equal(run(src), expected, src);
+const is = (src: string, expected: string) => {
+  assert.equal(run(src), expected, src);
+  // 能順利執行的程式，型別檢查就不該抱怨
+  const { errors, problems } = analyze(src);
+  assert.deepEqual([errors.map((e) => e.message), problems], [[], []], src);
+};
 const fails = (src: string, pattern: RegExp) => {
   try { run(src); } catch (e) {
     assert.ok(e instanceof MoyuError, String(e));

@@ -1,4 +1,4 @@
-import { NativeError, globals, range, toKey, type Host } from "./builtins.ts";
+import { NativeError, globals, range, text, toKey, type Host } from "./builtins.ts";
 import { Compiler, Globals, type Options } from "./compiler.ts";
 import { MoyuError, type Source } from "./errors.ts";
 import { parse } from "./parser.ts";
@@ -24,7 +24,10 @@ export interface FrameView {
   captured: Map<string, Value>;
 }
 
+export interface TestResult { name: string; error: MoyuError | null }
+
 export class VM {
+  private tests: Func[] = [];
   /** 除錯模式下，每個敘述執行前都會呼叫 */
   onStatement: (() => void) | null = null;
   private host: Host;
@@ -56,6 +59,24 @@ export class VM {
       const err = e instanceof RangeError ? new MoyuError("語法錯誤", "程式的巢狀太深了", 0) : e;
       if (err instanceof MoyuError) err.source = source;
       throw err;
+    }
+  }
+
+  /** 執行程式裡登記的「測試」；要先 run() 過 */
+  runTests(report: (r: TestResult) => void): void {
+    for (const fn of this.tests) {
+      let error: MoyuError | null = null;
+      this.sp = 0;
+      this.frames = [];
+      this.handlers = [];
+      this.open = [];
+      try {
+        this.call(fn, []);
+      } catch (e) {
+        if (!(e instanceof MoyuError)) throw e;
+        error = e;
+      }
+      report({ name: fn.name, error });
     }
   }
 
@@ -145,6 +166,7 @@ export class VM {
     this.frames = [];
     this.handlers = [];
     this.open = [];
+    this.tests = [];
     this.sp = this.reentry = 0;
     return this.call(new Func(main, []), []);
   }
@@ -279,7 +301,12 @@ export class VM {
             case 11: /* 加 */ {
               const b = stack[--sp], a = stack[sp - 1];
               const r = typeof a === "number" && typeof b === "number" ? a + b : NaN;
-              stack[sp - 1] = r - r === 0 ? r : arithmetic("+", a, b);
+              if (r - r === 0) stack[sp - 1] = r;
+              else if ((typeof a === "string" && b instanceof Instance) || (a instanceof Instance && typeof b === "string")) {
+                frame.ip = ip;
+                this.sp = sp + 1;
+                stack[sp - 1] = text(a, this.call) + text(b, this.call);
+              } else stack[sp - 1] = arithmetic("+", a, b);
               break;
             }
             case 12: /* 減 */ {
@@ -366,9 +393,11 @@ export class VM {
             }
             case 32: /* 建字串 */ {
               const start = sp - code[ip++]!;
-              let text = "";
-              for (let i = start; i < sp; i++) text += show(stack[i]);
-              stack[start] = text;
+              let out = "";
+              frame.ip = ip;
+              this.sp = sp;
+              for (let i = start; i < sp; i++) out += text(stack[i], this.call);
+              stack[start] = out;
               sp = start + 1;
               break;
             }
@@ -565,6 +594,7 @@ export class VM {
               break;
             }
             case 67: /* 取匯出 */ stack[sp - 1] = getExport(stack[sp - 1], constants[code[ip++]!]); break;
+            case 68: /* 登記測試 */ this.tests.push(stack[--sp]); break;
             default: throw new Error(`未知的指令 ${code[ip - 1]}`);
           }
         }

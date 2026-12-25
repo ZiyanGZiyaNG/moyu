@@ -38,7 +38,16 @@
       <button role="tab" id="tab-guide" aria-controls="guide" aria-selected="false" tabindex="-1">語法</button>
     </div>
     <div id="output" role="tabpanel" aria-labelledby="tab-output" tabindex="0">
+      <figure id="drawing" hidden>
+        <canvas id="canvas" role="img" aria-label="程式畫出來的圖"></canvas>
+        <button id="save" type="button">下載圖片</button>
+      </figure>
       <pre id="text"></pre>
+      <form id="ask" hidden>
+        <label for="answer" id="question"></label>
+        <input id="answer" type="text" autocomplete="off" autocapitalize="off">
+        <button type="submit">送出</button>
+      </form>
       <pre id="error" hidden></pre>
       <button id="jump" type="button" hidden>跳到出錯的地方</button>
       <p id="status" role="status"></p>
@@ -52,6 +61,7 @@
           <button id="forward" type="button">下一步</button>
           <input id="seek" type="range" min="0" aria-label="執行到第幾步">
         </div>
+        <canvas id="sketch" role="img" aria-label="目前畫到這裡" hidden></canvas>
         <div id="calls"></div>
         <div id="vars"></div>
         <h2>目前的輸出</h2>

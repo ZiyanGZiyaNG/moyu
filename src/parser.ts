@@ -168,6 +168,15 @@ export class Parser {
       }
     }
 
+    // 「測試」不是保留字，後面接字串才是測試區塊
+    if (t.kind === "ident" && t.text === "測試" && this.tokens[this.i + 1]?.kind === "string" && !this.tokens[this.i + 1]!.newline) {
+      if (this.blocks || this.functions) this.fail("「測試」只能寫在程式最外層");
+      this.next();
+      const { parts } = this.next();
+      if (parts!.length !== 1) this.fail("測試的名稱必須是單純的字串", pos);
+      return { type: "test", name: parts![0] as string, body: this.inFunction(() => this.block("「測試」")), pos };
+    }
+
     const expr = this.expression();
     const op = this.peek;
     if (expr.type === "list" && this.is("=")) {
@@ -263,7 +272,7 @@ export class Parser {
       this.functions = 0;
       methods.push(this.functionRest(t.text, t.start));
       [this.method, this.functions] = saved;
-      this.endStatement();
+      while (this.eat(";"));
     }
     this.next();
     return { type: "class", name, parent, methods, pos };
@@ -385,7 +394,7 @@ export class Parser {
       }
       case "函式": return this.functionRest("匿名函式", pos);
       case "匹配": return this.match(pos);
-      case "[": return { type: "list", items: this.items("]", "清單"), pos };
+      case "[": return this.list(pos);
       case "{": return this.dict(pos);
       case "(": {
         if (this.arrowAhead()) return this.arrow(this.params(), pos);
@@ -395,6 +404,35 @@ export class Parser {
       }
     }
     return this.fail(t.kind === "eof" ? "運算式還沒寫完" : `這裡需要一個值，但看到的是「${t.text}」`, pos);
+  }
+
+  private list(pos: number): Expr {
+    if (this.is("]") || this.is("...")) return { type: "list", items: this.items("]", "清單"), pos };
+    const first = this.expression();
+    if (this.eat("對於")) return this.comprehension(first, pos);
+    const more = this.eat(",") ? this.items("]", "清單") : (this.expect("]", "清單後面"), []);
+    return { type: "list", items: [first, ...more], pos };
+  }
+
+  /**
+   * [甲 * 2 對於 甲 在 清單 如果 甲 > 1] 會改寫成立即呼叫的函式。
+   * 裝結果的變數名稱開頭是空白，不可能和使用者的名稱相同
+   */
+  private comprehension(value: Expr, pos: number): Expr {
+    const names = [this.name("變數名稱")];
+    if (this.eat(",")) names.push(this.name("變數名稱"));
+    this.expect("在", "「對於」的變數後面");
+    const iterable = this.expression();
+    const test = this.eat("如果") ? this.expression() : null;
+    this.expect("]", "清單後面");
+    const result: Expr = { type: "name", name: " 結果", pos };
+    const add: Stmt = { type: "expr", pos: value.pos, expr: { type: "call", callee: { type: "member", object: result, name: "加入", pos }, args: [value], pos } };
+    const body: Stmt[] = [
+      { type: "let", name: { name: " 結果", pos }, constant: true, value: { type: "list", items: [], pos }, pos },
+      { type: "for", names, iterable, body: test ? [{ type: "if", test, then: [add], otherwise: null, pos: test.pos }] : [add], pos },
+      { type: "return", value: result, pos },
+    ];
+    return { type: "call", callee: { type: "function", name: "清單產生式", params: [], body, pos }, args: [], pos };
   }
 
   /** 已經吃掉「(」，往後找到對應的「)」，看它後面是不是「=>」 */

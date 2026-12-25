@@ -181,7 +181,7 @@ export class Compiler {
   private mark(pos: number): void {
     if (!this.options.debug) return;
     const visible = new Map<string, number>();
-    this.fn.locals.forEach((l, slot) => { if (l.name && l.declared) visible.set(l.name, slot); });
+    this.fn.locals.forEach((l, slot) => { if (l.name.trim() && l.name[0] !== " " && l.declared) visible.set(l.name, slot); });
     this.fn.scopeTable.push([...visible].map(([name, slot]) => ({ name, slot })));
     this.emit("敘述", pos, this.fn.scopeTable.length - 1);
   }
@@ -228,7 +228,7 @@ export class Compiler {
   // ── 作用域 ────────────────────────────────────────────
 
   private record(d: Declared, global = false): Decl | null {
-    if (!this.options.report) return null;
+    if (!this.options.report || d.name.startsWith(" ")) return null;
     const decl: Decl = { name: d.name, kind: d.kind, pos: d.pos, refs: [], signature: d.signature ?? "", global, alias: d.alias ?? null };
     this.options.report.decls.push(decl);
     return decl;
@@ -393,6 +393,10 @@ export class Compiler {
         return;
       }
       case "block": return this.block(s.body, s.pos);
+      case "test":
+        this.functionExpr({ type: "function", name: s.name, params: [], body: s.body, pos: s.pos });
+        this.emit("登記測試", s.pos);
+        return;
       case "if": {
         this.expr(s.test);
         const skip = this.emit("假則跳", s.pos, 0);

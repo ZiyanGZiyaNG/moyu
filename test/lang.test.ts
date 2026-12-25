@@ -5,13 +5,19 @@ import { test } from "node:test";
 import { chineseNumber } from "../src/builtins.ts";
 import { MoyuError, formatError } from "../src/errors.ts";
 import { VM } from "../src/vm.ts";
+import { analyze } from "../src/analysis.ts";
 
 function run(src: string): string {
   const out: string[] = [];
   new VM({ print: (t) => out.push(t) }).run(src);
   return out.join("\n");
 }
-const is = (src: string, expected: string) => assert.equal(run(src), expected, src);
+const is = (src: string, expected: string) => {
+  assert.equal(run(src), expected, src);
+  // 能順利執行的程式，型別檢查就不該抱怨
+  const { errors, problems } = analyze(src);
+  assert.deepEqual([errors.map((e) => e.message), problems], [[], []], src);
+};
 const value = (expr: string, expected: string) => is(`印出(${expr})`, expected);
 const fails = (src: string, pattern: RegExp) =>
   assert.throws(() => run(src), (e) => e instanceof MoyuError && pattern.test(e.message) || assert.fail(`${src} → ${e}`));
@@ -141,7 +147,7 @@ test("中文數字", () => {
 test("命令列：範例、輸入與結束代碼", () => {
   const cli = (args: string[], input = "") => spawnSync(process.execPath, ["src/cli.ts", ...args], { input, encoding: "utf8" });
   for (const f of readdirSync("examples")) {
-    assert.ok(execFileSync(process.execPath, ["src/cli.ts", `examples/${f}`], { encoding: "utf8" }).length > 0, f);
+    assert.ok(execFileSync(process.execPath, ["src/cli.ts", `examples/${f}`], { encoding: "utf8", input: "", timeout: 10_000 }).length > 0, f);
   }
   const repl = cli([], "令 甲 = 2\n函式 倍(數) {\n回傳 數 * 甲\n}\n倍(21)\n乙\n");
   assert.match(repl.stdout, /42/);

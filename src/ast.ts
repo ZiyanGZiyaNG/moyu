@@ -36,6 +36,8 @@ export type Stmt =
   | { type: "assign"; target: Target; op: string | null; value: Expr; pos: number }
   | { type: "assignList"; targets: Target[]; value: Expr; pos: number }
   | { type: "expr"; expr: Expr; pos: number }
+  /** 平常只登記，用測試模式執行時才會跑 */
+  | { type: "test"; name: string; body: Stmt[]; pos: number }
   | { type: "block"; body: Stmt[]; pos: number }
   | { type: "if"; test: Expr; then: Stmt[]; otherwise: Stmt[] | null; pos: number }
   | { type: "while"; test: Expr; body: Stmt[]; pos: number }

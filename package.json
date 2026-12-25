@@ -1,6 +1,7 @@
 {
   "name": "moyu-lang",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "license": "MIT",
   "private": true,
   "description": "墨語：繁體中文程式語言",
   "type": "module",

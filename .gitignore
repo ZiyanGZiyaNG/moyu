@@ -4,3 +4,4 @@ dist/
 .DS_Store
 editors/vscode/out/
 *.vsix
+editors/vscode/LICENSE

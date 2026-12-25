@@ -70,6 +70,15 @@ main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); m
 #text { white-space: pre-wrap; overflow-wrap: anywhere; }
 #error { color: var(--well-error); white-space: pre; overflow-x: auto; }
 #text:not(:empty) + #error { margin-top: 12px; }
+#drawing { margin: 0 0 16px; }
+#canvas, #sketch { display: block; width: 100%; max-width: 560px; aspect-ratio: 4 / 3; background: #fbfcfc; border-radius: 6px; }
+#sketch { max-width: 360px; margin-bottom: 18px; }
+#save { margin-top: 8px; background: rgb(255 255 255 / .12); }
+#ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#question { flex: 0 1 auto; font: 17px/1.5 var(--mono); }
+#answer { flex: 1 1 160px; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--well-soft); border-radius: 6px; background: rgb(255 255 255 / .08); color: inherit; font: 17px/1.5 var(--mono); }
+#ask button { background: rgb(255 255 255 / .16); }
+#save:hover, #ask button:hover { background: rgb(255 255 255 / .24); }
 #jump { margin: 12px 0 0; background: rgb(255 255 255 / .12); }
 #jump:hover, .lesson button:hover { background: rgb(255 255 255 / .2); }
 #status { color: var(--well-soft); margin: 14px 0 0; font-size: 15px; }

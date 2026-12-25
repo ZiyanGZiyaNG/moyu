@@ -6,13 +6,19 @@ import { test } from "node:test";
 import { MoyuError, formatError } from "../src/errors.ts";
 import { nodeHost } from "../src/host-node.ts";
 import { VM } from "../src/vm.ts";
+import { analyze } from "../src/analysis.ts";
 
 function run(src: string, name = resolve("test/主程式.墨")): string {
   const out: string[] = [];
   new VM({ ...nodeHost, print: (t) => out.push(t) }).run(src, name);
   return out.join("\n");
 }
-const is = (src: string, expected: string) => assert.equal(run(src), expected, src);
+const is = (src: string, expected: string) => {
+  assert.equal(run(src), expected, src);
+  // 能順利執行的程式，型別檢查就不該抱怨
+  const { errors, problems } = analyze(src);
+  assert.deepEqual([errors.map((e) => e.message), problems], [[], []], src);
+};
 const value = (expr: string, expected: string) => is(`印出(${expr})`, expected);
 const fails = (src: string, pattern: RegExp): MoyuError => {
   try { run(src); } catch (e) {

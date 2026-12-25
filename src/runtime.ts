@@ -46,6 +46,12 @@ export function position(length: number, index: Value): number {
 }
 
 export function getIndex(object: Value, index: Value): Value {
+  // 用清單當索引會取出好幾個，所以「甲[1 到 3]」就是取一段
+  if (Array.isArray(index) && (Array.isArray(object) || typeof object === "string")) {
+    const from: Value[] = typeof object === "string" ? [...object] : object;
+    const picked = index.map((i) => from[position(from.length, i)]!);
+    return typeof object === "string" ? picked.join("") : picked;
+  }
   if (Array.isArray(object)) return object[position(object.length, index)]!;
   if (typeof object === "string") {
     const chars = [...object];

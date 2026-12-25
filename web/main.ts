@@ -1,3 +1,5 @@
+import { analyze } from "../src/analysis.ts";
+import { bounds, type Shape } from "../src/turtle.ts";
 import { disassemble } from "../src/disasm.ts";
 import { MoyuError, locate } from "../src/errors.ts";
 import { VM } from "../src/vm.ts";
@@ -64,8 +66,16 @@ function inspect(): void {
   try {
     const proto = new VM({ print() {} }).compile(source);
     $("bytecode").textContent = disassemble(proto, source);
-    check.textContent = "語法沒有問題";
-    drawLines();
+    const first = analyze(source).problems[0];
+    if (first) {
+      const { line } = locate(source, first.pos);
+      problem = first.pos;
+      check.textContent = `第 ${line} 行執行時會出錯：${first.message}`;
+      drawLines(line);
+    } else {
+      check.textContent = "沒有發現問題";
+      drawLines();
+    }
   } catch (e) {
     if (!(e instanceof MoyuError)) throw e;
     const { line } = locate(source, e.pos);
@@ -156,6 +166,69 @@ function finish(message: string): void {
   status.textContent = message;
 }
 
+/** 把圖形縮放到剛好放進畫布 */
+function paintShapes(canvas: HTMLCanvasElement, shapes: Shape[], frame = bounds(shapes)): void {
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = canvas.clientWidth * scale;
+  canvas.height = canvas.clientHeight * scale;
+  const c = canvas.getContext("2d")!;
+  const zoom = Math.min(canvas.width / (frame.right - frame.left), canvas.height / (frame.top - frame.bottom));
+  c.fillStyle = "#fbfcfc";
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.translate(canvas.width / 2 - ((frame.left + frame.right) / 2) * zoom, canvas.height / 2 + ((frame.top + frame.bottom) / 2) * zoom);
+  c.scale(zoom, zoom);
+  c.lineCap = c.lineJoin = "round";
+  for (const s of shapes) {
+    c.fillStyle = c.strokeStyle = s.color;
+    if (s.type === "text") {
+      c.font = `${s.size}px "PingFang TC", "Noto Sans TC", sans-serif`;
+      c.fillText(s.text, s.at[0], -s.at[1]);
+      continue;
+    }
+    c.beginPath();
+    for (const [x, y] of s.points) c.lineTo(x, -y);
+    if (s.type === "fill") c.fill();
+    else { c.lineWidth = s.width; c.stroke(); }
+  }
+}
+
+const drawing = $("drawing");
+const canvas = $<HTMLCanvasElement>("canvas");
+let shapes: Shape[] = [];
+let queued = false;
+function redraw(): void {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    drawing.hidden = !shapes.length;
+    if (shapes.length && !output.hidden) paintShapes(canvas, shapes);
+  });
+}
+window.addEventListener("resize", () => {
+  redraw();
+  if (steps.length) showStep(Number(seek.value));
+});
+$("save").addEventListener("click", () => canvas.toBlob((blob) => {
+  if (!blob) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "墨語.png";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}));
+
+// 這次執行已經回答過的輸入；逐步執行同一份程式時會沿用
+let session: { source: string; inputs: string[]; replay: number[] } = { source: "", inputs: [], replay: [] };
+const ask = $<HTMLFormElement>("ask");
+const answer = $<HTMLInputElement>("answer");
+ask.addEventListener("submit", (e) => {
+  e.preventDefault();
+  session.inputs.push(answer.value);
+  answer.value = "";
+  play();
+});
+
 function launch(job: Job, receive: (m: Message) => void, broken: (message: string) => void): void {
   worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
   worker.onerror = () => broken("執行環境載入失敗，請重新整理頁面。");
@@ -165,14 +238,41 @@ function launch(job: Job, receive: (m: Message) => void, broken: (message: strin
 }
 
 function start(): void {
-  worker?.terminate();
+  session = { source: code.value, inputs: [], replay: [] };
   closePlayer();
   select("output");
   text.textContent = "";
-  error.hidden = jump.hidden = true;
+  shapes = [];
+  redraw();
+  play();
+}
+
+function play(): void {
+  worker?.terminate();
+  ask.hidden = error.hidden = jump.hidden = true;
+  // 重跑時先留著舊畫面，等新的結果來了再換掉，才不會閃一下
+  let stale = true;
+  const fresh = () => {
+    if (!stale) return;
+    stale = false;
+    text.textContent = "";
+    shapes = [];
+  };
   status.textContent = "執行中……";
-  launch({ source: code.value, trace: false }, (data) => {
+  launch({ ...session, trace: false }, (data) => {
+    if (data.type !== "limit") fresh();
     switch (data.type) {
+      case "shapes":
+        shapes.push(...data.shapes);
+        return redraw();
+      case "input":
+        session.replay = data.replay;
+        finish("");
+        $("question").textContent = data.prompt || "請輸入：";
+        ask.hidden = false;
+        answer.focus();
+        output.scrollTop = output.scrollHeight;
+        return;
       case "output": {
         const follow = output.scrollTop + output.clientHeight >= output.scrollHeight - 8;
         text.append(data.text);
@@ -185,11 +285,13 @@ function start(): void {
         error.hidden = false;
         jump.hidden = data.pos < 0;
         jump.onclick = () => goTo(Math.min(data.pos, code.value.length));
+        redraw();
         return finish("程式因為錯誤而停止。");
       case "done": {
         if (data.value !== null) text.append(`${data.value}\n`);
         const time = data.ms < 1 ? "不到 1 毫秒" : `${Math.round(data.ms)} 毫秒`;
-        return finish(text.textContent ? `執行完成，花了 ${time}。` : "執行完成，沒有輸出。用「印出(……)」顯示結果。");
+        redraw();
+        return finish(text.textContent || shapes.length ? `執行完成，花了 ${time}。` : "執行完成，沒有輸出。用「印出(……)」顯示結果。");
       }
     }
   }, finish);
@@ -203,6 +305,8 @@ const back = $<HTMLButtonElement>("back");
 const forward = $<HTMLButtonElement>("forward");
 let steps: TraceStep[] = [];
 let printed = "";
+let drawn: Shape[] = [];
+const sketch = $<HTMLCanvasElement>("sketch");
 let ending = "";
 
 const HINT = "一次執行一行，看變數怎麼改變。也可以往回看。";
@@ -223,12 +327,14 @@ function trace(): void {
     finish(status.textContent ?? "");
     $("step-note").textContent = message;
   };
-  launch({ source: code.value, trace: true }, (m) => {
+  const same = session.source === code.value;
+  launch({ source: code.value, trace: true, inputs: same ? session.inputs : [], replay: same ? session.replay : [] }, (m) => {
     if (m.type === "error") return stop(m.text);
     if (m.type !== "trace") return;
     stop(m.error ?? HINT);
     if (!m.steps.length) return;
-    ({ steps, output: printed } = m);
+    ({ steps, output: printed, shapes: drawn } = m);
+    sketch.hidden = !drawn.length;
     ending = m.error ?? (m.truncated ? `程式很長，只記錄了前 ${steps.length} 步。` : "這是最後一步。");
     $("record").hidden = true;
     player.hidden = false;
@@ -268,6 +374,8 @@ function showStep(i: number): void {
     }
     return [h, dl];
   }));
+  // 範圍用整張圖計算，畫面才不會一直縮放
+  if (drawn.length) paintShapes(sketch, drawn.slice(0, step.drawn), bounds(drawn));
   $("sofar").textContent = printed.slice(0, step.printed) || "還沒有輸出";
   showLine(step.line);
 }
@@ -301,6 +409,7 @@ function select(name: string, focus = false): void {
     $(t).hidden = !on;
     if (on && focus) tab.focus();
   }
+  if (name === "output") redraw();
 }
 tabs.forEach((t, i) => {
   $(`tab-${t}`).addEventListener("click", () => select(t));

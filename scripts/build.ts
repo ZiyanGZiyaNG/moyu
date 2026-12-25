@@ -11,7 +11,7 @@ mkdirSync(dist);
 execFileSync(process.execPath, [join(root, "node_modules/typescript/bin/tsc"), "-p", join(root, "tsconfig.web.json")], { stdio: "inherit" });
 for (const f of ["index.html", "style.css"]) cpSync(join(root, "web", f), join(dist, f));
 
-const order = ["成績單", "九九乘法表", "質數", "計數器", "動物園"];
+const order = ["成績單", "九九乘法表", "質數", "計數器", "動物園", "彩色花", "猜數字"];
 const rank = (name: string) => (order.indexOf(name) + 1 || order.length + 1);
 const examples = readdirSync(join(root, "examples"))
   .filter((f) => f.normalize("NFC").endsWith(".墨"))

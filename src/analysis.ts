@@ -1,20 +1,25 @@
 import { METHODS, globals } from "./builtins.ts";
 import type { Decl } from "./compiler.ts";
 import { MoyuError, locate } from "./errors.ts";
+import { checkTypes, type Problem } from "./types.ts";
+import { parse } from "./parser.ts";
 import { KEYWORDS, Lexer, tokenize, type Token } from "./lexer.ts";
-import { Native } from "./values.ts";
+import { Native, type Dict } from "./values.ts";
 import { VM } from "./vm.ts";
 
 /** 給編輯器用的分析：不執行程式，也不依賴任何編輯器的 API */
 export interface Analysis {
   decls: Decl[];
   errors: MoyuError[];
+  /** 型別檢查找到的問題。程式仍然能執行，但跑到那裡就會出錯 */
+  problems: Problem[];
 }
 
 export function analyze(text: string): Analysis {
-  const report: Analysis = { decls: [], errors: [] };
+  const report: Analysis = { decls: [], errors: [], problems: [] };
   try {
     new VM({ print() {} }).compile(text, "", undefined, report);
+    if (!report.errors.length) report.problems = checkTypes(parse(text), report.decls);
   } catch (e) {
     if (!(e instanceof MoyuError)) throw e;
     report.errors.push(e);
@@ -96,6 +101,9 @@ const BUILTIN_DOCS: Record<string, string> = {
   是一種: "是一種(物件, 類別)　物件是不是這個類別或它的子類別",
   轉JSON: "轉JSON(值, 縮排)",
   解析JSON: "解析JSON(文字)",
+  畫筆: "畫筆　用程式畫圖，例如 畫筆.前進(100)、畫筆.左轉(90)",
+  斷言: "斷言(條件, 訊息)　條件不成立時出錯，用在「測試」裡",
+  斷言相等: "斷言相等(實際, 預期)　兩個值不同時出錯",
   讀檔: "讀檔(路徑)　整個檔案的文字",
   寫檔: "寫檔(路徑, 文字)　覆蓋整個檔案",
   檔案存在: "檔案存在(路徑)",
@@ -107,6 +115,7 @@ export interface Suggestion {
   detail: string;
 }
 
+const PEN = globals({ print() {} }).get("畫筆")!;
 const BUILTINS: Suggestion[] = [...globals({ print() {} })].map(([name, v]) => ({
   name, kind: "內建", detail: BUILTIN_DOCS[name] ?? (v instanceof Native ? `${name}(…)` : name),
 }));
@@ -134,6 +143,7 @@ export function complete(a: Analysis, text: string, pos: number): Suggestion[] {
       ...Object.entries(METHODS).flatMap(([type, m]) => Object.keys(m).map((name): Suggestion => ({
         name, kind: "方法", detail: Object.entries(METHODS).filter(([, x]) => Object.hasOwn(x, name)).map(([t]) => t).join("、") || type,
       }))),
+      ...[...(PEN as Dict).keys()].map((name): Suggestion => ({ name, kind: "方法", detail: "畫筆" })),
       ...fields.map((t): Suggestion => ({ name: t.text, kind: "欄位", detail: "欄位" })),
       ...a.decls.filter((d) => d.kind === "方法").map((d): Suggestion => ({ name: d.name, kind: d.kind, detail: d.signature })),
     ]);
